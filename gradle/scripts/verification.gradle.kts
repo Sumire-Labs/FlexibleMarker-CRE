@@ -1,6 +1,8 @@
 import groovy.json.JsonSlurper
+import java.io.DataInputStream
 import java.util.jar.JarFile
 import net.minecraftforge.renamer.gradle.RenameJar
+import org.gradle.api.tasks.SourceSetContainer
 
 val mod_id = providers.gradleProperty("mod_id").get()
 val root_package = providers.gradleProperty("root_package").get()
@@ -17,6 +19,7 @@ val accessTransformers = if (atEnabled) configuredTransformers.ifEmpty { listOf(
 val nativeRefmap = providers.gradleProperty("cg.userdev.refmap").get()
 val modVersion = project.version.toString()
 val runtimeJar = tasks.named<RenameJar>("reobfJar").flatMap { it.output }
+val mainClasses = extensions.getByType<SourceSetContainer>().named("main").get().output.classesDirs
 val containedNames = configurations.named("contain").flatMap { it.elements }
     .map { files -> files.map { it.asFile.name }.sorted() }
 
@@ -24,6 +27,7 @@ val verifyModJar = tasks.register("verifyModJar") {
     group = "verification"
     description = "Checks Mod metadata and optional features in the SRG distribution jar."
     inputs.file(runtimeJar)
+    inputs.files(mainClasses).withPropertyName("projectClasses").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("modId", mod_id)
     inputs.property("modPackage", root_package)
     inputs.property("modVersion", modVersion)
@@ -42,10 +46,16 @@ val verifyModJar = tasks.register("verifyModJar") {
         val accessTransformers = (inputs.properties.getValue("accessTransformers") as List<*>).map { it as String }
         val nativeRefmap = inputs.properties.getValue("nativeRefmap") as String
         val expectedContained = (inputs.properties.getValue("containedDependencies") as List<*>).map { it as String }
-        JarFile(inputs.files.singleFile).use { jar ->
+        val inputFiles = inputs.files.files
+        // Match compiled names even when a shaded dependency is relocated into the Mod's package.
+        val projectClasses = inputFiles.filter { it.isDirectory }.flatMap { directory ->
+            directory.walkTopDown().filter { it.isFile && it.extension == "class" }
+                .map { it.relativeTo(directory).invariantSeparatorsPath }.toList()
+        }.toSet()
+        JarFile(inputFiles.single { it.isFile }).use { jar ->
             val entries = jar.entries().asSequence().toList()
-            if (jar.getJarEntry("META-INF/LICENSE.md") == null) {
-                throw GradleException("Missing license notice: META-INF/LICENSE.md")
+            if (jar.getJarEntry("META-INF/LICENSE") == null) {
+                throw GradleException("Missing license notice: META-INF/LICENSE")
             }
             fun json(name: String): Any {
                 val entry = jar.getJarEntry(name) ?: throw GradleException("Missing jar resource: $name")
@@ -84,20 +94,57 @@ val verifyModJar = tasks.register("verifyModJar") {
             } else if (coremod != null || entries.any { it.name.startsWith(root_package.replace('.', '/') + "/core/") }) {
                 throw GradleException("Coremod classes or manifest attribute leaked into the disabled variant.")
             }
+            val unresolvedToken = Regex("@\\{[^{}\\r\\n]+}")
             entries.filter {
-                !it.isDirectory && (it.name.endsWith(".class") || it.name in listOf("mcmod.info", "pack.mcmeta") ||
+                !it.isDirectory && ((it.name.endsWith(".class") && it.name in projectClasses) ||
+                    it.name in listOf("mcmod.info", "pack.mcmeta") ||
                     it.name.endsWith(".mixin.json"))
             }.forEach { entry ->
-                val text = jar.getInputStream(entry).use { it.readBytes().toString(Charsets.ISO_8859_1) }
-                if (text.contains("@{")) throw GradleException("Unresolved token in ${entry.name}")
+                fun checkText(text: String) {
+                    if (unresolvedToken.containsMatchIn(text)) {
+                        throw GradleException("Unresolved token in ${entry.name}")
+                    }
+                }
+                if (entry.name.endsWith(".class")) {
+                    // Only constant-pool text can contain tokens; numeric values and bytecode are binary.
+                    DataInputStream(jar.getInputStream(entry)).use { input ->
+                        if (input.readInt() != 0xCAFEBABE.toInt()) {
+                            throw GradleException("Invalid class file: ${entry.name}")
+                        }
+                        input.readInt() // minor_version and major_version
+                        val count = input.readUnsignedShort()
+                        var index = 1
+                        while (index < count) {
+                            when (val tag = input.readUnsignedByte()) {
+                                1 -> checkText(input.readUTF())
+                                3, 4 -> input.readInt()
+                                5, 6 -> {
+                                    input.readLong()
+                                    index++ // Long and double constants occupy two entries.
+                                }
+                                7, 8, 16, 19, 20 -> input.readUnsignedShort()
+                                9, 10, 11, 12, 17, 18 -> input.readInt()
+                                15 -> {
+                                    input.readUnsignedByte()
+                                    input.readUnsignedShort()
+                                }
+                                else -> throw GradleException("Unknown constant-pool tag $tag in ${entry.name}")
+                            }
+                            index++
+                        }
+                    }
+                } else {
+                    checkText(jar.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) })
+                }
             }
             val configs = attributes.getValue("MixinConfigs")
             if (mixinEnabled) {
                 if (configs != "$mod_id.mixin.json") throw GradleException("Incorrect MixinConfigs attribute.")
                 val config = json(configs) as Map<*, *>
-                val refmap = json(config["refmap"] as String) as Map<*, *>
-                if ((refmap["mappings"] as? Map<*, *>).isNullOrEmpty()) {
-                    throw GradleException("Missing Mixin mappings in the native refmap.")
+                if (config["refmap"] != nativeRefmap) throw GradleException("Mixin config does not use $nativeRefmap.")
+                val refmap = json(nativeRefmap) as Map<*, *>
+                if (refmap["mappings"] !is Map<*, *>) {
+                    throw GradleException("Missing or invalid mappings object in the Mixin refmap.")
                 }
                 listOf("mixins", "client", "server").flatMap { (config[it] as? List<*>).orEmpty() }.forEach { name ->
                     val classFile = "${config["package"]}.$name".replace('.', '/') + ".class"

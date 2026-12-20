@@ -1,7 +1,4 @@
 import com.cleanroommc.gradle.api.ext.CleanroomExtension
-import org.gradle.api.file.ArchiveOperations
-import org.gradle.api.file.FileSystemOperations
-import javax.inject.Inject
 
 val cleanroom = extensions.getByType<CleanroomExtension>()
 
@@ -9,30 +6,35 @@ fun nonTransitiveMod(notation: String): ModuleDependency =
     (cleanroom.deobf(notation) as ModuleDependency).apply { isTransitive = false }
 
 repositories {
-    maven("https://cursemaven.com") {
-        name = "CurseMaven"
-        content { includeGroup("curse.maven") }
+    // CleanroomGradle supplies CleanroomMC, Mojang and Maven Central.
+    exclusiveContent {
+        forRepository { maven("https://curse.cleanroommc.com") { name = "CleanroomCurseMaven" } }
+        filter { includeGroup("curse.maven") }
     }
-    maven("https://curse.cleanroommc.com") {
-        name = "CleanroomCurseMaven"
-        content { includeGroup("curse.maven") }
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+        filter { includeGroup("maven.modrinth") }
     }
-    maven("https://api.modrinth.com/maven") {
-        name = "Modrinth"
-        content { includeGroup("maven.modrinth") }
-    }
-    maven("https://mod-buildcraft.com/maven") {
-        name = "BuildCraft"
-        content { includeGroup("com.mod-buildcraft") }
+    exclusiveContent {
+        forRepository { maven("https://mod-buildcraft.com/maven") { name = "BuildCraft" } }
+        filter { includeGroup("com.mod-buildcraft") }
     }
     exclusiveContent {
         forRepository { maven("https://maven.cleanroommc.com") { name = "CleanroomHEI" } }
         filter { includeGroup("mezz") }
     }
+    // CleanroomGradle's own property: lets mavenLocal() serve the groups of its exclusive repositories too.
     if (providers.gradleProperty("cg.repos.enableLocal").orElse("false").get().toBoolean()) mavenLocal()
 }
 
 dependencies {
+    // SRG Mod (deobfuscated by CleanroomGradle): add("implementation", cleanroom.deobf("curse.maven:had-enough-items-557549:4543375"))
+    // Local SRG Mod: add("compileOnly", cleanroom.deobf(files("libs/other-mod.jar")))
+    // MCP development jar: add("implementation", "group:artifact:version:dev")
+    // Ordinary library: add("implementation", "group:artifact:version")
+    // Embedded jar: add("contain", "group:artifact:version")
+    // Shaded library (enable_shadow=true): add("shade", "group:artifact:version")
+    // Relocation rules go in extra.gradle.kts.
     add("implementation", cleanroom.deobf("mezz:jei:4.35.0@jar"))
     add("implementation", nonTransitiveMod("com.cleanroommc:modularui:3.1.6"))
     add("compileOnly", nonTransitiveMod("curse.maven:inventory-bogosorter-632327:7412409"))
@@ -47,51 +49,5 @@ dependencies {
         add("runtimeOnly", cleanroom.deobf(files(path)))
         add("runtimeOnly", "org.scala-lang:scala-library:3.9.0")
         add("runtimeOnly", nonTransitiveMod("curse.maven:scalar-1012168:8800375"))
-    }
-}
-
-val sourceSets = extensions.getByType<SourceSetContainer>()
-val main = sourceSets.getByName("main")
-sourceSets.named("test") {
-    compileClasspath += main.compileClasspath
-    runtimeClasspath += main.runtimeClasspath + main.compileClasspath
-}
-
-// The old signed QuarryPlus dependency retains invalid signatures after deobfuscation.
-// Only JUnit uses this unsigned copy; the original dependency and runtime jar are untouched.
-abstract class PrepareQuarryTestApi : DefaultTask() {
-    @get:Classpath
-    abstract val apiJars: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val destination: DirectoryProperty
-
-    @get:Inject
-    abstract val archives: ArchiveOperations
-
-    @get:Inject
-    abstract val fileSystem: FileSystemOperations
-
-    @TaskAction
-    fun extract() {
-        fileSystem.sync {
-            from(apiJars.files.map { archives.zipTree(it) })
-            exclude("META-INF/**")
-            into(destination)
-        }
-    }
-}
-
-if (providers.gradleProperty("enable_junit_testing").get().toBoolean()) {
-    val quarryTestApi = main.compileClasspath.filter {
-        it.name.contains("additional-enchanted-miner-282837") && it.name.endsWith(".jar")
-    }
-    val prepareQuarryTestApi = tasks.register<PrepareQuarryTestApi>("prepareQuarryTestApi") {
-        apiJars.from(quarryTestApi)
-        destination.set(layout.buildDirectory.dir("test-integration-api/quarryplus"))
-    }
-    tasks.named<Test>("test") {
-        dependsOn(prepareQuarryTestApi)
-        classpath = classpath.minus(quarryTestApi).plus(files(prepareQuarryTestApi.flatMap { it.destination }))
     }
 }

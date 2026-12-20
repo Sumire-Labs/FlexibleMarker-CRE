@@ -12,7 +12,8 @@
     "logoFile": @{MOD_LOGO_JSON},
     "dependencies": ["modularui"],
     "modProperties": {
-      "issueTrackerUrl": @{MOD_ISSUE_TRACKER_JSON}
+      "issueTrackerUrl": @{MOD_ISSUE_TRACKER_JSON},
+      "license": @{MOD_LICENSE_JSON}
     }
   }
 ]

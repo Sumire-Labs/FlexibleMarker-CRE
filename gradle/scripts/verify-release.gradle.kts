@@ -32,8 +32,8 @@ val verifyReleaseJar = tasks.register("verifyReleaseJar") {
             }
             if (metadata["logoFile"] != "logo.png") throw GradleException("Missing Mod icon metadata")
             read("logo.png")
-            read("META-INF/LICENSE.md")
-            read("META-INF/licenses/CleanroomDevEnv-MIT.txt")
+            read("META-INF/LICENSE")
+            read("META-INF/licenses/MDK-Collection-MIT.txt")
             val entries = jar.entries().asSequence().toList()
             if (entries.any { it.name.startsWith("scala/") || it.name.endsWith(".scala") || it.name.endsWith(".tasty") }) {
                 throw GradleException("Scala runtime or sources unexpectedly bundled in the distribution")

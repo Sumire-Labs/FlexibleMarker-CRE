@@ -35,12 +35,10 @@ Useful for chunk-aligned mining and clearing larger areas.
 
 ## Development
 
-The build uses [CleanroomDevEnv](https://github.com/Sumire-Labs/CleanroomDevEnv)
-at `a7f3735ce867457d19b8bb0de4a47c3849ed84f7`, with Kotlin DSL, CleanroomGradle and Java 25.
+The build uses the `1.12.2/cleanroom` template of [MDK Collection](https://github.com/Sumire-Labs/MDK-Collection)
+at `da4efc6`, with Kotlin DSL, CleanroomGradle and Java 25.
 
-- `./gradlew spotlessApply` applies the template's import order and Eclipse Java formatting.
-  Formatting settings are in `gradle/spotless/`.
-- `./gradlew clean build` runs tests, formatting checks, and both distribution JAR checks.
+- `./gradlew clean build` runs tests and both distribution JAR checks.
 - `./gradlew runClient` and `./gradlew runServer` launch the development environment.
 - `./gradlew runClient -Pmarker_standalone=true` omits the optional BuildCraft runtime integration.
 - `./gradlew runClient -Pextra_jvm_args=-Dflexiblemarker.smokeTest=true` runs the opt-in
@@ -50,13 +48,15 @@ at `a7f3735ce867457d19b8bb0de4a47c3849ed84f7`, with Kotlin DSL, CleanroomGradle 
 The distributable SRG JAR is `build/libs/flexiblemarker-<version>.jar`.
 The `-mcp.jar` is for development; it must not be installed in a normal game.
 Git tags determine the version on the `1.12.2` release branch.
-Release publishing uses the template's workflow and can be enabled with
-`curseforge_project_id`, `modrinth_project_id`, or the Maven properties in `gradle.properties`.
-Existing `CURSEFORGE_PROJECT_ID` / `MODRINTH_PROJECT_ID` repository variables are also supported.
+Release publishing uses the template's workflows: `release.yml` builds the tag, publishes to Maven and
+creates the GitHub Release, then `publish.yml` uploads that jar to CurseForge and Modrinth.
+Configure them with `curseforge_project_id`, `modrinth_project_id`, and the Maven properties in `gradle.properties`.
+`publish.yml` runs from the repository's default branch, so it must exist there.
 See [.github/RENOVATE.md](.github/RENOVATE.md) for optional Renovate setup.
 Project dependencies are configured in `gradle/scripts/dependencies.gradle.kts`.
 The build enables Gradle's configuration cache; run the same command twice to check cache reuse.
 Releases use the matching version section from `CHANGELOG.md` for their release notes.
+Without one, git-cliff generates them from Conventional Commits (see `cliff.toml`).
 
 ## License
 
@@ -75,8 +75,8 @@ All Rights Reserved
   - TokenEnvoy
 
 - Sumire Labs
-  - [CleanroomDevEnv](https://github.com/Sumire-Labs/CleanroomDevEnv), the current build template.
-  - Template MIT notice: [LICENSES/CleanroomDevEnv-MIT.txt](LICENSES/CleanroomDevEnv-MIT.txt).
+  - [MDK Collection](https://github.com/Sumire-Labs/MDK-Collection) (`1.12.2/cleanroom`), the current build template.
+  - Template MIT notice: [LICENSES/MDK-Collection-MIT.txt](LICENSES/MDK-Collection-MIT.txt).
 
 This project is an unofficial fork, not an official release by the original author.
 
