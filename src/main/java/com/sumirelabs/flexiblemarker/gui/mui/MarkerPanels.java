@@ -52,10 +52,14 @@ final class MarkerPanels {
             if (editable(data, tile, sync))
                 action.accept(buffer);
         });
-        panel.child(new ButtonWidget<>().name(name).pos(x, y).size(width, 18).overlay(IKey.str(label))
+        ButtonWidget<?> button = new ButtonWidget<>();
+        panel.child(button.name(name).pos(x, y).size(width, 18).overlay(IKey.str(label))
             .onMousePressed(mouse -> {
                 if (mouse != 0)
                     return false;
+                // ModularUI unfocuses a text field only after this callback, and the field then sends its value.
+                // Unfocus first so that value reaches the server before this action instead of overwriting it.
+                button.getContext().removeFocus();
                 sync.callSyncedAction(name, buffer -> MarkerClientInput.write(buffer, mouse));
                 return true;
             }));

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Marker GUI buttons work right after you click or type in a number field. Before, that number overwrote the button's change, so the first press did nothing.
+
 ## [3.1.0] - 2026-11-14
 
 ### Added

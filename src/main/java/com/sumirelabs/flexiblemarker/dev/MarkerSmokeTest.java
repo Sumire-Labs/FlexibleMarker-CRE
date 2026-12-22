@@ -8,8 +8,10 @@ import org.apache.logging.log4j.Logger;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.screen.GuiContainerWrapper;
 import com.cleanroommc.modularui.screen.ModularContainer;
+import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
+import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.kotori316.marker.*;
 import com.kotori316.marker.render.Box;
 import com.sumirelabs.flexiblemarker.gui.mui.MarkerGuiData;
@@ -192,6 +194,20 @@ public final class MarkerSmokeTest {
                 check(marker.min().getY() == FLEX.getY() && marker.max().getY() == FLEX.getY(),
                     "Decreasing a zero vertical distance expanded the area");
                 check(marker.hasLink(), "Zero vertical expansion invalidated a usable horizontal marker area");
+                // Same order as a real click while a number field is focused: button callback, then unfocus.
+                TextFieldWidget field = textField(mc, "forward_input");
+                ModularGuiContext context = field.getContext();
+                context.focus(field);
+                field.setText("20");
+                press(mc, "forward_plus1");
+                context.removeFocus();
+                next(24);
+            } else if (stage == 24 && ticks >= 20) {
+                TileFlexMarker marker = (TileFlexMarker) mc.world.getTileEntity(FLEX);
+                check(TileFlexMarker.Movable.FORWARD.distanceFromOrigin(FLEX, marker.min(), marker.max(),
+                    marker.direction) == 21, "A button press after editing a number field was overwritten");
+                check("21".equals(textField(mc, "forward_input").getText()),
+                    "The number field did not show the button result");
                 number(mc, "forward_distance", 99);
                 next(14);
             } else if (stage == 14 && ticks >= 20) {
@@ -312,6 +328,13 @@ public final class MarkerSmokeTest {
                 return;
             }
         throw new IllegalStateException("Missing native button " + name);
+    }
+    private static TextFieldWidget textField(Minecraft mc, String name) {
+        ModularContainer container = (ModularContainer) mc.player.openContainer;
+        for (IWidget widget : container.getScreen().getMainPanel().getChildren())
+            if (widget.isName(name) && widget instanceof TextFieldWidget field)
+                return field;
+        throw new IllegalStateException("Missing native text field " + name);
     }
     private static void action(Minecraft mc, String name, boolean shift, boolean ctrl) {
         ((ModularContainer) mc.player.openContainer).getSyncManager().getMainPSM().callSyncedAction(name, buffer -> {
