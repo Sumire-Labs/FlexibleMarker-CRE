@@ -5,6 +5,7 @@
 ### Fixed
 
 - Marker GUI buttons work right after you click or type in a number field. Before, that number overwrote the button's change, so the first press did nothing.
+- Chunk markers keep their direction after a world reload. Before, changing the size or height of a reloaded marker could move its area to the other side.
 
 ## [3.1.0] - 2026-11-14
 

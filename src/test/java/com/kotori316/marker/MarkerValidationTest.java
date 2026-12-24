@@ -55,6 +55,18 @@ class MarkerValidationTest {
         assertTrue(valid(new BlockPos(0, 64, -29_999_999), 16, 64, 0));
     }
 
+    @Test
+    void savedBoundsRestoreTheExpansionDirection() {
+        EnumFacing.AxisDirection negative = EnumFacing.AxisDirection.NEGATIVE;
+        EnumFacing.AxisDirection positive = EnumFacing.AxisDirection.POSITIVE;
+        for (int origin : new int[]{-256, -6, 0, 6, 256}) {
+            assertEquals(negative, Tile16Marker.expansion(origin, origin - 17, origin, positive));
+            assertEquals(positive, Tile16Marker.expansion(origin, origin, origin + 17, negative));
+            assertEquals(negative, Tile16Marker.expansion(origin, origin, origin, negative));
+            assertEquals(positive, Tile16Marker.expansion(origin, origin, origin, positive));
+        }
+    }
+
     private static boolean valid(BlockPos origin, int size, int top, int bottom) {
         return Tile16Marker.validSize(origin, EnumFacing.AxisDirection.NEGATIVE,
             EnumFacing.AxisDirection.POSITIVE, size, top, bottom, 256);

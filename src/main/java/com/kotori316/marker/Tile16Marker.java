@@ -80,6 +80,12 @@ public class Tile16Marker extends TileEntity implements ITileAreaProvider, IDebu
         return x >= -30_000_000 && x < 30_000_000 && z >= -30_000_000 && z < 30_000_000;
     }
 
+    static EnumFacing.AxisDirection expansion(int origin, int min, int max, EnumFacing.AxisDirection fallback) {
+        if (min < origin)
+            return EnumFacing.AxisDirection.NEGATIVE;
+        return max > origin ? EnumFacing.AxisDirection.POSITIVE : fallback;
+    }
+
     private void setRender() {
         if (world == null || !world.isRemote)
             return;
@@ -143,10 +149,10 @@ public class Tile16Marker extends TileEntity implements ITileAreaProvider, IDebu
         super.readFromNBT(compound);
         min = compound.hasKey("min", 4) ? BlockPos.fromLong(compound.getLong("min")) : getPos();
         max = compound.hasKey("max", 4) ? BlockPos.fromLong(compound.getLong("max")) : getPos();
-        xDirection = compound.getBoolean("x") ? EnumFacing.AxisDirection.POSITIVE : EnumFacing.AxisDirection.NEGATIVE;
-        zDirection = !compound.hasKey("z", 99) || compound.getBoolean("z")
-            ? EnumFacing.AxisDirection.POSITIVE
-            : EnumFacing.AxisDirection.NEGATIVE;
+        // The area starts at the marker, so its bounds give the direction. Older versions stored it in "x" and "z",
+        // which TileEntity overwrites with the block position.
+        xDirection = expansion(getPos().getX(), min.getX(), max.getX(), EnumFacing.AxisDirection.NEGATIVE);
+        zDirection = expansion(getPos().getZ(), min.getZ(), max.getZ(), EnumFacing.AxisDirection.POSITIVE);
         size = compound.hasKey("size", 99) ? compound.getInteger("size") : 16;
         // Preserve saved geometry; validate new edits rather than silently replacing an existing area on load.
         if (size < 16 || size % 16 != 0) {
@@ -161,8 +167,6 @@ public class Tile16Marker extends TileEntity implements ITileAreaProvider, IDebu
     public NBTTagCompound writeToNBT(NBTTagCompound compound) {
         compound.setLong("min", min().toLong());
         compound.setLong("max", max().toLong());
-        compound.setBoolean("x", xDirection == EnumFacing.AxisDirection.POSITIVE);
-        compound.setBoolean("z", zDirection == EnumFacing.AxisDirection.POSITIVE);
         compound.setInteger("size", size);
         return super.writeToNBT(compound);
     }

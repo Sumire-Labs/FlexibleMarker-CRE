@@ -415,6 +415,15 @@ public final class MarkerSmokeTest {
         legacy.setLong("max", legacyMax.toLong());
         restored.readFromNBT(legacy);
         check(restored.max().equals(legacyMax), "Loading old NBT silently replaced the saved range");
+        for (EnumFacing.AxisDirection x : EnumFacing.AxisDirection.values())
+            for (EnumFacing.AxisDirection z : EnumFacing.AxisDirection.values()) {
+                chunk.init(x, z);
+                restored.readFromNBT(chunk.writeToNBT(new NBTTagCompound()));
+                chunk.changeSize(48, 100, 0);
+                restored.changeSize(48, 100, 0);
+                check(restored.min().equals(chunk.min()) && restored.max().equals(chunk.max()),
+                    "Editing a reloaded chunk marker flipped its area: " + x + ", " + z);
+            }
     }
 
     private static void validateLegacyAccess(EntityPlayerMP player, TileFlexMarker marker) {
