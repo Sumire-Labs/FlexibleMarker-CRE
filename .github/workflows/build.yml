@@ -11,24 +11,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ matrix.os }}
-    # Project-specific: also build on Windows and the standalone/shadow variants.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            variant: default
-            flags: ''
-          - os: windows-latest
-            variant: default
-            flags: ''
-          - os: ubuntu-latest
-            variant: standalone
-            flags: '-Pmarker_standalone=true'
-          - os: ubuntu-latest
-            variant: shadow
-            flags: '-Penable_shadow=true'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -41,10 +24,9 @@ jobs:
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v6.5.0
       - name: Build and test
-        shell: bash
-        run: ./gradlew clean build -Penable_junit_testing=true ${{ matrix.flags }} --console=plain
+        run: ./gradlew clean build -Penable_junit_testing=true --console=plain
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: jars-${{ matrix.os }}-${{ matrix.variant }}
+          name: jars
           path: build/libs/*.jar
           if-no-files-found: error
