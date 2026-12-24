@@ -15,7 +15,7 @@ import net.minecraftforge.fml.common.network.NetworkRegistry;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
-@Mod(modid = Marker.modID, name = Marker.ModName, version = MarkerTags.VERSION, dependencies = "required-after:cleanroom@[0.7.14-alpha,);required-after:modularui@[3.1.6,);after:buildcraftlib;after:quarryplus", acceptedMinecraftVersions = "[1.12.2]")
+@Mod(modid = Marker.modID, name = Marker.ModName, version = MarkerTags.VERSION, updateJSON = "@{MOD_UPDATE_JSON}", dependencies = "required-after:cleanroom@[0.7.14-alpha,);required-after:modularui@[3.1.6,);after:buildcraftlib;after:quarryplus", acceptedMinecraftVersions = "[1.12.2]")
 public class Marker {
 
     public static final String modID = MarkerTags.MOD_ID;
